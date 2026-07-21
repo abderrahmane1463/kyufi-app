@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-ssr
+.vercel
+.env
+.env.local
+.env.production
+!.env.example
+*.local
+*.tsbuildinfo
+.DS_Store
+*.log
+coverage
+dev-dist

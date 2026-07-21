@@ -1,0 +1,31 @@
+/**
+ * Typography — docs/Brand-Guidelines.pdf "Typographie" page.
+ *
+ * Raleway (body copy) is open-source and loaded from Google Fonts below.
+ *
+ * IvyPresto (titles/subtitles) is a licensed Adobe/Positype font — it is
+ * NOT bundled in this repo. Drop the licensed woff2 files into
+ * /public/fonts/ivypresto/ and uncomment the @font-face block, or swap
+ * IVYPRESTO_LICENSED below. Until then the `font-display` Tailwind class
+ * falls back to a neutral serif stack so nothing breaks, but this is a
+ * known gap — not a silent substitution decision made for you.
+ */
+
+@import url("https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap");
+
+/*
+@font-face {
+  font-family: "IvyPresto";
+  src: url("/fonts/ivypresto/IvyPresto-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IvyPresto";
+  src: url("/fonts/ivypresto/IvyPresto-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+*/

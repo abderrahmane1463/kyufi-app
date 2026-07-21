@@ -1,0 +1,116 @@
+@import "./fonts.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 160 68% 6%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 160 68% 6%;
+
+    --primary: 158 87% 21%; /* kyufi-pine */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 47 100% 61%; /* kyufi-yellow, used sparingly */
+    --secondary-foreground: 160 68% 10%;
+
+    --muted: 150 20% 95%;
+    --muted-foreground: 160 15% 40%;
+
+    --accent: 336 68% 47%; /* kyufi-raspberry */
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 353 100% 39%; /* kyufi-red */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 150 15% 88%;
+    --input: 150 15% 88%;
+    --ring: 158 87% 21%;
+
+    --radius: 1rem;
+  }
+
+  .dark {
+    --background: 160 45% 6%;
+    --foreground: 0 0% 98%;
+    --card: 160 40% 9%;
+    --card-foreground: 0 0% 98%;
+    --primary: 158 60% 45%;
+    --primary-foreground: 160 45% 6%;
+    --secondary: 47 90% 55%;
+    --secondary-foreground: 160 45% 6%;
+    --muted: 160 25% 14%;
+    --muted-foreground: 150 10% 65%;
+    --accent: 336 60% 55%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 353 80% 50%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 160 20% 18%;
+    --input: 160 20% 18%;
+    --ring: 158 60% 45%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overscroll-behavior-y: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+  }
+
+  /* Mobile-first: comfortable tap targets everywhere, no exceptions. */
+  button,
+  a,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .text-gradient-kyufi {
+    background: linear-gradient(135deg, #076640 0%, #0a8f58 50%, #b7ca39 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .bg-mesh-kyufi {
+    background-image: radial-gradient(at 20% 0%, rgba(111, 214, 229, 0.25) 0, transparent 50%),
+      radial-gradient(at 80% 0%, rgba(255, 215, 53, 0.2) 0, transparent 50%),
+      radial-gradient(at 50% 100%, rgba(7, 102, 64, 0.35) 0, transparent 60%);
+  }
+}

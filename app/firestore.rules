@@ -1,0 +1,86 @@
+rules_version = '2';
+
+// KYUFI Algeria — Firestore security rules.
+//
+// Trust boundary note: spin()/submitScan()/submitGameResult() in
+// lib/firebase-api.ts run as client-side transactions for now (no Cloud
+// Functions deployed yet), so a user's own `users/{uid}` doc must stay
+// writable by that user for points/scans/spins/xp/achievements to update
+// at all. That is a known anti-cheat gap — before launch, move reward
+// resolution into callable Cloud Functions (`resolveSpin`, `resolveScan`,
+// `resolveGameResult`) and drop client write access to those fields here,
+// leaving only Functions (admin SDK, bypasses rules) able to write them.
+
+function isSignedIn() {
+  return request.auth != null;
+}
+
+function isOwner(uid) {
+  return isSignedIn() && request.auth.uid == uid;
+}
+
+function isAdmin() {
+  return isSignedIn() && request.auth.token.admin == true;
+}
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid) || isAdmin();
+      allow delete: if false;
+    }
+
+    match /scans/{scanId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /spins/{spinId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if isAdmin(); // redemption status toggled by staff/admin tooling
+      allow delete: if false;
+    }
+
+    match /gameResults/{resultId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Maintained by a scheduled Cloud Function aggregating users/*, not written by clients.
+    match /leaderboard/{uid} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /rewards/{rewardId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /storeRequests/{requestId} {
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /influencerCampaigns/{campaignId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /dailyMetrics/{date} {
+      allow read: if isAdmin();
+      allow write: if false; // written by a scheduled aggregation Cloud Function
+    }
+
+    match /cityMetrics/{cityId} {
+      allow read: if isAdmin();
+      allow write: if false; // written by a scheduled aggregation Cloud Function
+    }
+  }
+}
