@@ -12,8 +12,8 @@ export type AnalyticsEvent =
   | "leaderboard_viewed"
   | "dashboard_viewed"
   | "store_request_clicked"
-  | "catch_game_started"
-  | "catch_game_over"
+  | "tea_game_started"
+  | "tea_game_over"
   | "achievement_unlocked";
 
 /**

@@ -48,7 +48,7 @@ export function TeaGamePage() {
   }, [isPlaying]);
 
   const handleBeginPrep = useCallback(() => {
-    track("catch_game_started");
+    track("tea_game_started");
     submitResult.reset();
     setChosenFlavorId(null);
     setPourAccuracy(0);

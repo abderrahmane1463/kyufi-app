@@ -24,7 +24,7 @@ export function useSubmitGameResult() {
 
   return useMutation({
     mutationFn: (input: SubmitGameResultInput) => {
-      track("catch_game_over", { flavorId: input.chosenFlavorId, prepDurationMs: input.prepDurationMs });
+      track("tea_game_over", { flavorId: input.chosenFlavorId, prepDurationMs: input.prepDurationMs });
       return repository.submitGameResult(input);
     },
     onSuccess: (result) => {
