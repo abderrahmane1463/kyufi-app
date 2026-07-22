@@ -1,19 +1,47 @@
-import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
-import { ScanLine, Sparkles, Trophy, ArrowRight, Flame, Award } from "lucide-react";
+import { ScanLine, Sparkles, Trophy, ArrowRight, Flame, Award, MapPin, Gift } from "lucide-react";
 import { MotionPage } from "@/components/layout/motion-page";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useSpinHistory } from "@/features/rewards/hooks";
+import { SpinPromptOverlay } from "@/features/home/spin-prompt-overlay";
+import { useGameStore } from "@/store/useGameStore";
 import { FLAGSHIP_FLAVOR, BRAND } from "@/lib/constants/brand";
+
+function todaysPromptKey() {
+  return `kyufi:spin-prompt-shown:${new Date().toISOString().slice(0, 10)}`;
+}
 
 export function HomePage() {
   const { data: user, isLoading } = useCurrentUser();
+  const { data: spinHistory } = useSpinHistory();
+  const { dailySpinsUsed, dailySpinLimit } = useGameStore();
+  const [showSpinPrompt, setShowSpinPrompt] = useState(false);
+
+  const pendingClaim = spinHistory?.find((entry) => !entry.result.claimed);
+
+  useEffect(() => {
+    if (!user) return;
+    const spinsLeft = Math.max(0, dailySpinLimit + (user.bonusSpins ?? 0) - dailySpinsUsed);
+    if (spinsLeft > 0 && !localStorage.getItem(todaysPromptKey())) {
+      setShowSpinPrompt(true);
+    }
+  }, [user, dailySpinLimit, dailySpinsUsed]);
+
+  function dismissSpinPrompt() {
+    localStorage.setItem(todaysPromptKey(), "1");
+    setShowSpinPrompt(false);
+  }
 
   return (
-    <MotionPage className="max-w-2xl space-y-6">
+    <>
+      <AnimatePresence>{showSpinPrompt && <SpinPromptOverlay onDismiss={dismissSpinPrompt} />}</AnimatePresence>
+      <MotionPage className="max-w-2xl space-y-6">
       <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-kyufi-pine to-[#0a8f58] p-6 text-white shadow-premium-lg">
         <p className="text-sm font-medium text-white/80">Bonjour{user ? `, ${user.displayName.split(" ")[0]}` : ""} 👋</p>
         <h1 className="mt-1 font-display text-3xl font-semibold leading-tight">
@@ -35,6 +63,23 @@ export function HomePage() {
           </div>
         )}
       </section>
+
+      {pendingClaim && (
+        <Link to="/scan">
+          <Card className="border-kyufi-yellow/50 bg-kyufi-yellow/10 transition-colors hover:bg-kyufi-yellow/20">
+            <CardContent className="flex items-center gap-4 p-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-kyufi-yellow/30">
+                <Gift className="h-5 w-5 text-amber-800" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-semibold">Gain en attente : {pendingClaim.reward.label}</p>
+                <p className="text-xs text-muted-foreground">Scannez un produit KYUFI pour le débloquer.</p>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-amber-800" />
+            </CardContent>
+          </Card>
+        </Link>
+      )}
 
       <section className="grid grid-cols-2 gap-4">
         <QuickAction to="/scan" icon={ScanLine} label="Scanner un produit" desc="Gagnez des points" tone="pine" />
@@ -90,6 +135,21 @@ export function HomePage() {
       </section>
 
       <section>
+        <Link to="/points-de-vente">
+          <Card className="border-kyufi-pine/30 bg-kyufi-pine/5 transition-colors hover:bg-kyufi-pine/10">
+            <CardContent className="flex items-center gap-4 p-5">
+              <MapPin className="h-8 w-8 shrink-0 text-kyufi-pine" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold">Points de vente & dégustations</p>
+                <p className="text-xs text-muted-foreground">Trouvez KYUFI près de chez vous, ou testez-le gratuitement.</p>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-kyufi-pine" />
+            </CardContent>
+          </Card>
+        </Link>
+      </section>
+
+      <section>
         <Card className="border-kyufi-sky/40 bg-kyufi-sky/10">
           <CardContent className="flex items-center gap-4 p-5">
             <Trophy className="h-8 w-8 shrink-0 text-kyufi-pine" />
@@ -103,7 +163,8 @@ export function HomePage() {
           </CardContent>
         </Card>
       </section>
-    </MotionPage>
+      </MotionPage>
+    </>
   );
 }
 

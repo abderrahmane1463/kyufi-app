@@ -11,6 +11,7 @@ import type {
   Reward,
   ScanEvent,
   ScanMethodMetric,
+  StorePoint,
   UserProfile,
 } from "@/types";
 
@@ -150,6 +151,52 @@ export function generateActivityHeatmap(): HeatmapCell[] {
     }
   }
   return cells;
+}
+
+const RETAIL_PREFIXES = ["Épicerie", "Supérette", "Marché", "Superette", "Alimentation Générale"];
+const RETAIL_SUFFIXES = ["El Baraka", "Ennour", "El Djazair", "Chaabi", "Ferdaous", "El Amel", "Sahel", "El Wiam"];
+const DEGUSTATION_VENUES = ["Centre commercial", "Grande surface", "Marché couvert", "Galerie", "Espace"];
+
+const CAMPAIGN_START = new Date("2026-09-01T00:00:00Z").getTime();
+
+export function generateStorePoints(): StorePoint[] {
+  const points: StorePoint[] = [];
+
+  CITIES.forEach((city) => {
+    const salesCount = city.priority === 1 ? 3 : 2;
+    for (let i = 0; i < salesCount; i++) {
+      const seed = `${city.id}-vente-${i}`;
+      const prefix = RETAIL_PREFIXES[Math.floor(seededRandom(`${seed}-p`) * RETAIL_PREFIXES.length)];
+      const suffix = RETAIL_SUFFIXES[Math.floor(seededRandom(`${seed}-s`) * RETAIL_SUFFIXES.length)];
+      const streetNum = 1 + Math.floor(seededRandom(`${seed}-n`) * 140);
+      points.push({
+        id: seed,
+        name: `${prefix} ${suffix}`,
+        type: "vente",
+        city: city.id,
+        address: `${streetNum} rue ${suffix}, ${city.name}`,
+      });
+    }
+
+    // Priority-1 cities host the campaign's live sampling events; priority-2 cities don't (matches the 70/30 budget split elsewhere).
+    if (city.priority === 1) {
+      const seed = `${city.id}-degustation`;
+      const venue = DEGUSTATION_VENUES[Math.floor(seededRandom(`${seed}-v`) * DEGUSTATION_VENUES.length)];
+      const startOffsetDays = Math.floor(seededRandom(`${seed}-t`) * 60);
+      const start = new Date(CAMPAIGN_START + startOffsetDays * DAY_MS);
+      const end = new Date(start.getTime() + 3 * DAY_MS);
+      points.push({
+        id: seed,
+        name: `Stand KYUFI — ${venue} ${city.name}`,
+        type: "degustation",
+        city: city.id,
+        address: `${venue}, centre-ville de ${city.name}`,
+        dateRange: { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) },
+      });
+    }
+  });
+
+  return points;
 }
 
 const FIRST_NAMES = [

@@ -70,7 +70,12 @@ export function ScannerPage() {
       <AnimatePresence>
         {submitScan.data ? (
           <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            <ScanResultCard scan={submitScan.data.scan} pointsAwarded={submitScan.data.pointsAwarded} onDone={reset} />
+            <ScanResultCard
+              scan={submitScan.data.scan}
+              pointsAwarded={submitScan.data.pointsAwarded}
+              claimedSpin={submitScan.data.claimedSpin}
+              onDone={reset}
+            />
           </motion.div>
         ) : (
           <motion.div key="scan" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>

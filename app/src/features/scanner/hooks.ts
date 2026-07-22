@@ -15,8 +15,12 @@ export function useSubmitScan() {
     },
     onSuccess: (payload) => {
       track("scan_success", { flavorId: payload.scan.flavorId, points: payload.pointsAwarded });
+      if (payload.claimedSpin) {
+        track("spin_claimed", { rewardId: payload.claimedSpin.reward.id, points: payload.claimedSpin.reward.points });
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.user });
       queryClient.invalidateQueries({ queryKey: queryKeys.scanFeed });
+      queryClient.invalidateQueries({ queryKey: queryKeys.spinHistory });
     },
     onError: () => {
       track("scan_failed");

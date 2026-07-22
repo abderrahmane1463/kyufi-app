@@ -71,6 +71,13 @@ export function GameOverScreen({ summary, result, isSubmitting, onReplay, onQuit
                 <span className="font-display font-bold">+{result.pointsEarned}</span>
               </div>
 
+              {result.pourAccuracy !== undefined && (
+                <div className="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3">
+                  <span className="text-sm">Précision du dosage</span>
+                  <span className="font-display font-bold">{Math.round(result.pourAccuracy * 100)}%</span>
+                </div>
+              )}
+
               {hasUnlocks && (
                 <div className="space-y-2 pt-2 text-left">
                   <p className="text-center text-xs font-semibold uppercase tracking-wide text-white/70">

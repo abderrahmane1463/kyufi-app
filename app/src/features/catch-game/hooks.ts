@@ -3,6 +3,9 @@ import { repository } from "@/lib/repository";
 import { queryKeys } from "@/lib/query-client";
 import { track } from "@/lib/analytics";
 import type { GameOverSummary } from "@/features/catch-game/engine";
+import type { FlavorId } from "@/lib/constants/brand";
+
+type SubmitGameResultInput = GameOverSummary & { chosenFlavorId?: FlavorId; pourAccuracy?: number };
 
 export function useAchievements() {
   return useQuery({
@@ -16,7 +19,7 @@ export function useSubmitGameResult() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (summary: GameOverSummary) => {
+    mutationFn: (summary: SubmitGameResultInput) => {
       track("catch_game_over", {
         score: summary.score,
         maxCombo: summary.maxCombo,

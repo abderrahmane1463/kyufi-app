@@ -21,6 +21,7 @@ export const queryKeys = {
   flavorMetrics: ["metrics", "flavor"] as const,
   scanMethodMetrics: ["metrics", "scan-method"] as const,
   activityHeatmap: ["metrics", "activity-heatmap"] as const,
+  storePoints: ["store-points"] as const,
   leaderboard: (city?: string) => ["leaderboard", city ?? "all"] as const,
   rewards: ["rewards"] as const,
   influencerCampaigns: ["influencer-campaigns"] as const,

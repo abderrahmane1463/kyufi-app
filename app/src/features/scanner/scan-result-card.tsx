@@ -1,18 +1,20 @@
 import { motion } from "framer-motion";
-import { CheckCircle2, Star } from "lucide-react";
+import { CheckCircle2, Star, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { FLAVORS } from "@/lib/constants/brand";
-import type { ScanEvent } from "@/types";
+import type { Reward, ScanEvent, SpinResult } from "@/types";
 
 export function ScanResultCard({
   scan,
   pointsAwarded,
+  claimedSpin,
   onDone,
 }: {
   scan: ScanEvent;
   pointsAwarded: number;
+  claimedSpin?: { result: SpinResult; reward: Reward };
   onDone: () => void;
 }) {
   const flavor = FLAVORS.find((f) => f.id === scan.flavorId);
@@ -53,6 +55,22 @@ export function ScanResultCard({
           <Badge variant="outline">Reconnaissance IA · {Math.round(scan.confidence * 100)}%</Badge>
         )}
       </div>
+
+      {claimedSpin && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="flex w-full items-center gap-3 rounded-2xl bg-kyufi-raspberry/10 p-3 text-left"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-kyufi-raspberry/20">
+            <Gift className="h-4 w-4 text-kyufi-raspberry" />
+          </div>
+          <p className="text-xs text-kyufi-raspberry">
+            <strong className="font-semibold">Gain de la roue débloqué :</strong> {claimedSpin.reward.label}
+          </p>
+        </motion.div>
+      )}
 
       <Button className="w-full" onClick={onDone}>
         Continuer

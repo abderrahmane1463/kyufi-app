@@ -7,7 +7,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { GameHud } from "@/components/game";
 import { SpinWheel } from "@/features/game/spin-wheel";
-import { RewardRevealDialog } from "@/features/game/reward-reveal-dialog";
 import { useRewards, useSpin } from "@/features/game/hooks";
 import { useGameStore } from "@/store/useGameStore";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -97,8 +96,6 @@ export function GamePage() {
           </CardContent>
         </Card>
       </Link>
-
-      <RewardRevealDialog />
     </MotionPage>
   );
 }

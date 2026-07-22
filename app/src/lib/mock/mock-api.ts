@@ -10,6 +10,7 @@ import {
   generateRewards,
   generateScanFeed,
   generateScanMethodMetrics,
+  generateStorePoints,
 } from "@/lib/mock/generators";
 import type { FlavorId } from "@/lib/constants/brand";
 import { FLAVORS } from "@/lib/constants/brand";
@@ -27,6 +28,7 @@ const cityMetrics = generateCityMetrics(dailyMetrics);
 const flavorMetrics = generateFlavorMetrics(dailyMetrics);
 const scanMethodMetrics = generateScanMethodMetrics(dailyMetrics);
 const activityHeatmap = generateActivityHeatmap();
+const storePoints = generateStorePoints();
 const leaderboard = generateLeaderboard();
 const rewards = generateRewards();
 const influencerCampaigns = generateInfluencerCampaigns();
@@ -74,6 +76,11 @@ export const mockApi = {
     return activityHeatmap;
   },
 
+  async getStorePoints() {
+    await sleep(LATENCY * 0.5);
+    return storePoints;
+  },
+
   async getLeaderboard(cityFilter?: string) {
     await sleep(LATENCY * 0.7);
     if (!cityFilter || cityFilter === "all") return leaderboard;
@@ -118,14 +125,15 @@ export const mockApi = {
       createdAt: new Date().toISOString(),
       city: currentUser.city,
       redeemed: false,
+      claimed: false,
       redemptionCode: `KYUFI-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
     };
 
-    currentUser = {
-      ...currentUser,
-      spins: currentUser.spins + 1,
-      points: currentUser.points + chosen.points,
-    };
+    // Spinning is instant and free (the viral hook) — but the reward's points
+    // are deliberately NOT credited here. They stay pending until the player
+    // validates the win with a real product scan in submitScan() below, so
+    // "free to play" never means "free to redeem without buying."
+    currentUser = { ...currentUser, spins: currentUser.spins + 1 };
 
     spinHistory.unshift({ result, reward: chosen });
     return { result, reward: chosen };
@@ -140,7 +148,7 @@ export const mockApi = {
   async submitScan(input: {
     method: ScanEvent["method"];
     flavorId?: FlavorId;
-  }): Promise<{ scan: ScanEvent; pointsAwarded: number }> {
+  }): Promise<{ scan: ScanEvent; pointsAwarded: number; claimedSpin?: { result: SpinResult; reward: Reward } }> {
     await sleep(700);
     const flavor =
       FLAVORS.find((f) => f.id === input.flavorId) ??
@@ -162,14 +170,28 @@ export const mockApi = {
     };
 
     scanFeed = [scan, ...scanFeed].slice(0, 100);
+
+    // A real product scan is what actually unlocks a pending wheel win —
+    // this is the "spin free, validate with a purchase" loop in action.
+    const pendingIndex = spinHistory.findIndex((entry) => !entry.result.claimed);
+    let claimedSpin: { result: SpinResult; reward: Reward } | undefined;
+    let bonusPoints = 0;
+    if (pendingIndex !== -1) {
+      const entry = spinHistory[pendingIndex];
+      const claimedResult: SpinResult = { ...entry.result, claimed: true };
+      spinHistory[pendingIndex] = { result: claimedResult, reward: entry.reward };
+      claimedSpin = { result: claimedResult, reward: entry.reward };
+      bonusPoints = entry.reward.points;
+    }
+
     currentUser = {
       ...currentUser,
       scans: currentUser.scans + 1,
-      points: currentUser.points + pointsAwarded,
+      points: currentUser.points + pointsAwarded + bonusPoints,
       favoriteFlavor: currentUser.favoriteFlavor ?? flavor.id,
     };
 
-    return { scan, pointsAwarded };
+    return { scan, pointsAwarded, claimedSpin };
   },
 
   async getAchievements(): Promise<{ catalog: Achievement[]; unlockedIds: AchievementId[] }> {
@@ -192,6 +214,8 @@ export const mockApi = {
     badItemsHit: number;
     durationMs: number;
     endReason: GameResult["endReason"];
+    chosenFlavorId?: FlavorId;
+    pourAccuracy?: number;
   }): Promise<GameResult> {
     await sleep(500);
 
@@ -221,7 +245,9 @@ export const mockApi = {
       (sum, id) => sum + (ACHIEVEMENTS_BY_ID.get(id)?.bonusSpinsReward ?? 0),
       0
     );
-    const pointsEarned = input.score + achievementPoints;
+    // Educational bonus — rewards actually learning the right dosage, not just catch skill.
+    const pourBonusPoints = Math.round((input.pourAccuracy ?? 0) * 50);
+    const pointsEarned = input.score + achievementPoints + pourBonusPoints;
 
     const result: GameResult = {
       id: `game-${Date.now()}`,
@@ -237,6 +263,8 @@ export const mockApi = {
       endReason: input.endReason,
       newlyUnlockedAchievements: newlyUnlocked,
       createdAt: new Date().toISOString(),
+      chosenFlavorId: input.chosenFlavorId,
+      pourAccuracy: input.pourAccuracy,
     };
 
     currentUser = {

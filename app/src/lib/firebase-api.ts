@@ -29,6 +29,7 @@ import type {
   ScanEvent,
   ScanMethodMetric,
   SpinResult,
+  StorePoint,
   UserProfile,
 } from "@/types";
 
@@ -49,6 +50,7 @@ import type {
  *   flavorMetrics/{flavorId}      (aggregated server-side, same cadence as cityMetrics)
  *   scanMethodMetrics/{method}    (aggregated server-side)
  *   activityHeatmap/{dow-hour}    (168 docs, aggregated server-side)
+ *   storePoints/{id}              (sales + sampling locations, seeded/maintained by ops, read-only client-side)
  *   gameResults/{id}              (catch-game run history, owner-create/read — see submitGameResult)
  */
 
@@ -98,6 +100,11 @@ export const firebaseApi = {
   async getActivityHeatmap(): Promise<HeatmapCell[]> {
     const snap = await getDocs(collection(getFirebaseDb(), "activityHeatmap"));
     return snap.docs.map((d) => d.data() as HeatmapCell);
+  },
+
+  async getStorePoints(): Promise<StorePoint[]> {
+    const snap = await getDocs(collection(getFirebaseDb(), "storePoints"));
+    return snap.docs.map((d) => d.data() as StorePoint);
   },
 
   async getLeaderboard(cityFilter?: string): Promise<LeaderboardEntry[]> {
@@ -182,14 +189,15 @@ export const firebaseApi = {
         createdAt: new Date().toISOString(),
         city: (userSnap.data() as UserProfile).city,
         redeemed: false,
+        claimed: false,
         redemptionCode: `KYUFI-${spinRef.id.slice(0, 6).toUpperCase()}`,
       };
 
+      // Spinning is instant and free (the viral hook) — points are NOT
+      // credited here. They stay pending until submitScan() below validates
+      // the win with a real product scan.
       tx.set(spinRef, { ...result, createdAt: serverTimestamp() });
-      tx.update(userRef, {
-        spins: (userSnap.data().spins ?? 0) + 1,
-        points: (userSnap.data().points ?? 0) + chosen.points,
-      });
+      tx.update(userRef, { spins: (userSnap.data().spins ?? 0) + 1 });
 
       return { result, reward: chosen };
     });
@@ -198,10 +206,30 @@ export const firebaseApi = {
   async submitScan(input: {
     method: ScanEvent["method"];
     flavorId?: FlavorId;
-  }): Promise<{ scan: ScanEvent; pointsAwarded: number }> {
+  }): Promise<{ scan: ScanEvent; pointsAwarded: number; claimedSpin?: { result: SpinResult; reward: Reward } }> {
     const uid = requireUid();
     const db = getFirebaseDb();
     const userRef = doc(db, "users", uid);
+
+    // Firestore transactions can't run compound queries, so find the
+    // player's most recent unclaimed spin first — then re-read that exact
+    // doc inside the transaction below to guard against a race with another
+    // scan claiming it first.
+    const pendingQuery = query(
+      collection(db, "spins"),
+      where("uid", "==", uid),
+      where("claimed", "==", false),
+      orderBy("createdAt", "desc"),
+      fsLimit(1)
+    );
+    const pendingSnap = await getDocs(pendingQuery);
+    const pendingSpinRef = pendingSnap.docs[0]?.ref;
+
+    let rewardsById: Map<string, Reward> | null = null;
+    if (pendingSpinRef) {
+      const rewardsSnap = await getDocs(collection(db, "rewards"));
+      rewardsById = new Map(rewardsSnap.docs.map((d) => [d.id, d.data() as Reward]));
+    }
 
     return runTransaction(db, async (tx) => {
       const userSnap = await tx.get(userRef);
@@ -209,6 +237,19 @@ export const firebaseApi = {
       const user = userSnap.data() as UserProfile;
       const isFirstScan = (user.scans ?? 0) === 0;
       const pointsAwarded = isFirstScan ? 50 : 15;
+
+      let claimedSpin: { result: SpinResult; reward: Reward } | undefined;
+      let bonusPoints = 0;
+      if (pendingSpinRef) {
+        const spinSnap = await tx.get(pendingSpinRef);
+        const spinData = spinSnap.data() as SpinResult | undefined;
+        const reward = spinData ? rewardsById?.get(spinData.rewardId) : undefined;
+        if (spinData && !spinData.claimed && reward) {
+          bonusPoints = reward.points;
+          claimedSpin = { result: { ...spinData, claimed: true }, reward };
+          tx.update(pendingSpinRef, { claimed: true });
+        }
+      }
 
       const scanRef = doc(collection(db, "scans"));
       const scan: ScanEvent = {
@@ -226,11 +267,11 @@ export const firebaseApi = {
       tx.set(scanRef, { ...scan, createdAt: serverTimestamp() });
       tx.update(userRef, {
         scans: (user.scans ?? 0) + 1,
-        points: (user.points ?? 0) + pointsAwarded,
+        points: (user.points ?? 0) + pointsAwarded + bonusPoints,
         favoriteFlavor: user.favoriteFlavor ?? scan.flavorId,
       });
 
-      return { scan, pointsAwarded };
+      return { scan, pointsAwarded, claimedSpin };
     });
   },
 
@@ -280,6 +321,8 @@ export const firebaseApi = {
     badItemsHit: number;
     durationMs: number;
     endReason: GameResult["endReason"];
+    chosenFlavorId?: FlavorId;
+    pourAccuracy?: number;
   }): Promise<GameResult> {
     const uid = requireUid();
     const db = getFirebaseDb();
@@ -319,7 +362,9 @@ export const firebaseApi = {
         (sum, id) => sum + (ACHIEVEMENTS_BY_ID.get(id)?.bonusSpinsReward ?? 0),
         0
       );
-      const pointsEarned = input.score + achievementPoints;
+      // Educational bonus — rewards actually learning the right dosage, not just catch skill.
+      const pourBonusPoints = Math.round((input.pourAccuracy ?? 0) * 50);
+      const pointsEarned = input.score + achievementPoints + pourBonusPoints;
 
       const resultRef = doc(collection(db, "gameResults"));
       const result: GameResult = {
@@ -336,6 +381,8 @@ export const firebaseApi = {
         endReason: input.endReason,
         newlyUnlockedAchievements: newlyUnlocked,
         createdAt: new Date().toISOString(),
+        chosenFlavorId: input.chosenFlavorId,
+        pourAccuracy: input.pourAccuracy,
       };
 
       tx.set(resultRef, { ...result, createdAt: serverTimestamp() });

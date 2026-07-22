@@ -49,6 +49,10 @@ export interface SpinResult {
   city: string;
   redeemed: boolean;
   redemptionCode: string;
+  /** The reward is decided the instant the wheel is spun (viral, no friction), but its
+   * points/prize are only actually granted once the player validates it with a real
+   * product scan (see submitScan) — this is what makes free-to-spin still purchase-gated. */
+  claimed: boolean;
 }
 
 export interface ScanEvent {
@@ -109,6 +113,19 @@ export interface CityMetric {
   repeatRate: number;
   activeUsers: number;
   storeRequests: number;
+}
+
+export type StorePointType = "vente" | "degustation";
+
+/** A physical place a consumer can either buy KYUFI ("vente") or try a free sample ("degustation"). */
+export interface StorePoint {
+  id: string;
+  name: string;
+  type: StorePointType;
+  city: string;
+  address: string;
+  /** Only set for "degustation" — a scheduled sampling event window, not a permanent shelf presence. */
+  dateRange?: { start: string; end: string };
 }
 
 export interface FlavorMetric {
@@ -180,4 +197,8 @@ export interface GameResult {
   endReason: "timeout" | "lives-depleted";
   newlyUnlockedAchievements: AchievementId[];
   createdAt: string;
+  /** The flavor the player chose to catch, if the run reached the pour-water phase. */
+  chosenFlavorId?: FlavorId;
+  /** 0–1 — how close to the ideal water level the player poured. Absent if the round ended before the pour phase. */
+  pourAccuracy?: number;
 }

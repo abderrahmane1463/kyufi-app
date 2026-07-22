@@ -7,6 +7,7 @@ export type AnalyticsEvent =
   | "scan_failed"
   | "spin_started"
   | "spin_result"
+  | "spin_claimed"
   | "reward_redeemed"
   | "leaderboard_viewed"
   | "dashboard_viewed"

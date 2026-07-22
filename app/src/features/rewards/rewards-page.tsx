@@ -87,8 +87,8 @@ export function RewardsPage() {
                         {reward.points > 0 && ` · +${formatNumber(reward.points)} pts`}
                       </p>
                     </div>
-                    <Badge variant={result.redeemed ? "success" : "secondary"}>
-                      {result.redeemed ? "Récupéré" : "En attente"}
+                    <Badge variant={!result.claimed ? "warning" : result.redeemed ? "success" : "secondary"}>
+                      {!result.claimed ? "Scan requis" : result.redeemed ? "Récupéré" : "Validé"}
                     </Badge>
                   </CardContent>
                 </Card>

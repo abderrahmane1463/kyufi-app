@@ -11,6 +11,7 @@ import { CatchGamePage } from "@/features/catch-game/catch-game-page";
 import { ScannerPage } from "@/features/scanner/scanner-page";
 import { LeaderboardPage } from "@/features/leaderboard/leaderboard-page";
 import { RewardsPage } from "@/features/rewards/rewards-page";
+import { StoresPage } from "@/features/stores/stores-page";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { NotFoundPage } from "@/features/misc/not-found-page";
 
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
               { path: "/play", element: <CatchGamePage /> },
               { path: "/leaderboard", element: <LeaderboardPage /> },
               { path: "/rewards", element: <RewardsPage /> },
+              { path: "/points-de-vente", element: <StoresPage /> },
               { path: "/profile", element: <ProfilePage /> },
             ],
           },
