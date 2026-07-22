@@ -397,9 +397,9 @@ export function generateMockUser(): UserProfile {
     referralCode: "AMEL-2C9F",
     xp: 340,
     level: levelForXp(340),
-    gameHighScore: 860,
-    lifetimeItemsCaught: 62,
-    unlockedAchievements: ["first-game", "combo-5"],
+    gameHighScore: 165,
+    lifetimePerfectCups: 2,
+    unlockedAchievements: ["first-game", "score-150"],
     bonusSpins: 0,
   };
 }

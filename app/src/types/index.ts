@@ -16,14 +16,15 @@ export interface UserProfile {
   lastActiveAt: string;
   referralCode: string;
   referredBy?: string;
-  /** Catch-game progression — deliberately separate from `points` (the spendable/reward currency): xp/level track long-term prestige and never get spent. See lib/constants/achievements.ts. */
+  /** Tea Game progression — deliberately separate from `points` (the spendable/reward currency): xp/level track long-term prestige and never get spent. See lib/constants/achievements.ts. */
   xp: number;
   level: number;
+  /** Best totalScore (0–200) ever reached in the Perfect Tea Challenge. */
   gameHighScore: number;
-  /** Lifetime catch count across all catch-game runs — powers the "leaves-100"/"leaves-500" achievements without re-summing game history on every check. */
-  lifetimeItemsCaught: number;
+  /** Lifetime count of 5-star ("perfect cup") runs — powers the Tea Apprentice/Expert/Master/KYUFI Champion tiers. */
+  lifetimePerfectCups: number;
   unlockedAchievements: string[];
-  /** Bonus Roue KYUFI spins earned from catch-game achievements, added on top of the daily free spin. */
+  /** Bonus Roue KYUFI spins earned from Tea Game achievements, added on top of the daily free spin. */
   bonusSpins: number;
 }
 
@@ -153,18 +154,16 @@ export interface HeatmapCell {
 
 export type DataMode = "mock" | "firebase";
 
-// ── Catch game ──────────────────────────────────────────────────────────
+// ── Perfect Tea Challenge (educational tea-prep mini-game) ──────────────
 
 export type AchievementId =
   | "first-game"
-  | "combo-5"
-  | "combo-10"
-  | "combo-20"
-  | "leaves-100"
-  | "leaves-500"
-  | "flawless-round"
-  | "score-500"
-  | "score-1500"
+  | "perfect-cup-3"
+  | "perfect-cup-5"
+  | "perfect-cup-10"
+  | "perfect-cup-20"
+  | "score-150"
+  | "score-200"
   | "level-5"
   | "level-10";
 
@@ -174,31 +173,39 @@ export interface Achievement {
   description: string;
   /** Points credited to the user's spendable balance the moment this unlocks. */
   pointsReward: number;
-  /** Extra Roue KYUFI spins credited on unlock — the catch game's hook back into the existing reward loop. */
+  /** Extra Roue KYUFI spins credited on unlock — the tea game's hook back into the existing reward loop. */
   bonusSpinsReward: number;
   icon: string;
+}
+
+/** One category of the 5-part scoring model — see lib/constants/tea-game-scoring.ts for the point values. */
+export interface TeaGameScoreBreakdown {
+  water: number;
+  timing: number;
+  mixing: number;
+  speed: number;
+  perfectBonus: number;
 }
 
 export interface GameResult {
   id: string;
   uid: string;
-  /** Raw in-run score (catches × combo multiplier) — this run only, resets every game. */
-  score: number;
-  /** XP earned this run = score scaled down; accumulates on the profile across all runs. */
+  chosenFlavorId: FlavorId;
+  /** 0–1 — how close to the ideal water level the player poured. */
+  pourAccuracy: number;
+  /** 0–1 — how cleanly the swirl-to-mix gesture was completed. */
+  mixQuality: number;
+  /** Total time from flavor pick to taste, in ms — the whole ritual is designed to land near 20s. */
+  prepDurationMs: number;
+  scoreBreakdown: TeaGameScoreBreakdown;
+  /** Sum of scoreBreakdown, 0–200. */
+  totalScore: number;
+  /** 1–5, derived from totalScore. */
+  stars: number;
+  /** XP earned this run, accumulates on the profile across all runs. */
   xpEarned: number;
   /** Points credited to the spendable balance for this run (score + achievement bonuses). */
   pointsEarned: number;
-  maxCombo: number;
-  itemsCaught: number;
-  itemsMissed: number;
-  badItemsHit: number;
-  durationMs: number;
-  /** "timeout" = survived the full round; "lives-depleted" = lost all lives before the timer ran out. */
-  endReason: "timeout" | "lives-depleted";
   newlyUnlockedAchievements: AchievementId[];
   createdAt: string;
-  /** The flavor the player chose to catch, if the run reached the pour-water phase. */
-  chosenFlavorId?: FlavorId;
-  /** 0–1 — how close to the ideal water level the player poured. Absent if the round ended before the pour phase. */
-  pourAccuracy?: number;
 }

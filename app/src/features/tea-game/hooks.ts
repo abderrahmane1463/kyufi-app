@@ -2,10 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { repository } from "@/lib/repository";
 import { queryKeys } from "@/lib/query-client";
 import { track } from "@/lib/analytics";
-import type { GameOverSummary } from "@/features/catch-game/engine";
 import type { FlavorId } from "@/lib/constants/brand";
-
-type SubmitGameResultInput = GameOverSummary & { chosenFlavorId?: FlavorId; pourAccuracy?: number };
 
 export function useAchievements() {
   return useQuery({
@@ -15,17 +12,20 @@ export function useAchievements() {
   });
 }
 
+interface SubmitGameResultInput {
+  chosenFlavorId: FlavorId;
+  pourAccuracy: number;
+  mixQuality: number;
+  prepDurationMs: number;
+}
+
 export function useSubmitGameResult() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (summary: SubmitGameResultInput) => {
-      track("catch_game_over", {
-        score: summary.score,
-        maxCombo: summary.maxCombo,
-        endReason: summary.endReason,
-      });
-      return repository.submitGameResult(summary);
+    mutationFn: (input: SubmitGameResultInput) => {
+      track("catch_game_over", { flavorId: input.chosenFlavorId, prepDurationMs: input.prepDurationMs });
+      return repository.submitGameResult(input);
     },
     onSuccess: (result) => {
       if (result.newlyUnlockedAchievements.length > 0) {

@@ -17,7 +17,7 @@ export function GamePage() {
   const spin = useSpin();
   const { isSpinning, pendingResult, dailySpinsUsed, dailySpinLimit, revealResult } = useGameStore();
 
-  // Achievements earned in "Attrape les feuilles" grant bonus spins here —
+  // Achievements earned in the Perfect Tea Challenge grant bonus spins here —
   // the two games share one reward loop rather than running two separate
   // currencies the player has to think about.
   const effectiveSpinLimit = dailySpinLimit + (user?.bonusSpins ?? 0);
@@ -89,8 +89,8 @@ export function GamePage() {
               <Gamepad2 className="h-5 w-5 text-kyufi-raspberry" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold">Nouveau : Attrape les feuilles</p>
-              <p className="text-xs text-muted-foreground">Un mini-jeu d'adresse — les succès débloquent des essais bonus ici.</p>
+              <p className="text-sm font-semibold">Nouveau : KYUFI Perfect Tea Challenge</p>
+              <p className="text-xs text-muted-foreground">Préparez le thé parfait — les succès débloquent des essais bonus ici.</p>
             </div>
             <ArrowRight className="h-4 w-4 shrink-0 text-kyufi-raspberry" />
           </CardContent>

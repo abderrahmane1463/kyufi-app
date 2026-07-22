@@ -15,6 +15,7 @@ import {
 import type { FlavorId } from "@/lib/constants/brand";
 import { FLAVORS } from "@/lib/constants/brand";
 import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, checkNewAchievements, levelForXp } from "@/lib/constants/achievements";
+import { computeScoreBreakdown, starsForScore, totalFromBreakdown } from "@/lib/constants/tea-game-scoring";
 import type { Achievement, AchievementId, GameResult, Reward, ScanEvent, SpinResult, UserProfile } from "@/types";
 
 /**
@@ -200,38 +201,36 @@ export const mockApi = {
   },
 
   /**
-   * Resolves one catch-game run: converts score → XP/points, updates the
-   * player level, checks achievement unlocks, and credits any
-   * achievement-granted bonus spins back into the Roue KYUFI loop. All in
-   * one call so the client never has to orchestrate multi-step state
-   * updates (same "server resolves the outcome" principle as spin()).
+   * Resolves one Perfect Tea Challenge run: scores the 5 categories, converts
+   * the total → XP/points, updates the player level, checks achievement
+   * unlocks, and credits any achievement-granted bonus spins back into the
+   * Roue KYUFI loop. All in one call so the client never has to orchestrate
+   * multi-step state updates (same "server resolves the outcome" principle as spin()).
    */
   async submitGameResult(input: {
-    score: number;
-    maxCombo: number;
-    itemsCaught: number;
-    itemsMissed: number;
-    badItemsHit: number;
-    durationMs: number;
-    endReason: GameResult["endReason"];
-    chosenFlavorId?: FlavorId;
-    pourAccuracy?: number;
+    chosenFlavorId: FlavorId;
+    pourAccuracy: number;
+    mixQuality: number;
+    prepDurationMs: number;
   }): Promise<GameResult> {
     await sleep(500);
 
-    const cumulativeLeavesCaught = currentUser.lifetimeItemsCaught + input.itemsCaught;
+    const scoreBreakdown = computeScoreBreakdown(input);
+    const totalScore = totalFromBreakdown(scoreBreakdown);
+    const stars = starsForScore(totalScore);
+    const isPerfectCup = stars === 5;
+    const cumulativePerfectCups = currentUser.lifetimePerfectCups + (isPerfectCup ? 1 : 0);
     const isFirstGame = gameResultsHistory.length === 0;
 
-    const xpEarned = Math.max(1, Math.round(input.score / 4));
+    const xpEarned = Math.max(1, Math.round(totalScore / 2));
     const newXp = currentUser.xp + xpEarned;
     const newLevel = levelForXp(newXp);
 
     const alreadyUnlocked = new Set(currentUser.unlockedAchievements as AchievementId[]);
     const newlyUnlocked = checkNewAchievements({
-      maxComboThisRun: input.maxCombo,
-      scoreThisRun: input.score,
-      flawlessRun: input.badItemsHit === 0 && input.endReason === "timeout",
-      cumulativeLeavesCaught,
+      scoreThisRun: totalScore,
+      isPerfectCup,
+      cumulativePerfectCups,
       level: newLevel,
       isFirstGame,
       alreadyUnlocked,
@@ -245,26 +244,22 @@ export const mockApi = {
       (sum, id) => sum + (ACHIEVEMENTS_BY_ID.get(id)?.bonusSpinsReward ?? 0),
       0
     );
-    // Educational bonus — rewards actually learning the right dosage, not just catch skill.
-    const pourBonusPoints = Math.round((input.pourAccuracy ?? 0) * 50);
-    const pointsEarned = input.score + achievementPoints + pourBonusPoints;
+    const pointsEarned = totalScore + achievementPoints;
 
     const result: GameResult = {
       id: `game-${Date.now()}`,
       uid: currentUser.uid,
-      score: input.score,
-      xpEarned,
-      pointsEarned,
-      maxCombo: input.maxCombo,
-      itemsCaught: input.itemsCaught,
-      itemsMissed: input.itemsMissed,
-      badItemsHit: input.badItemsHit,
-      durationMs: input.durationMs,
-      endReason: input.endReason,
-      newlyUnlockedAchievements: newlyUnlocked,
-      createdAt: new Date().toISOString(),
       chosenFlavorId: input.chosenFlavorId,
       pourAccuracy: input.pourAccuracy,
+      mixQuality: input.mixQuality,
+      prepDurationMs: input.prepDurationMs,
+      scoreBreakdown,
+      totalScore,
+      stars,
+      xpEarned,
+      pointsEarned,
+      newlyUnlockedAchievements: newlyUnlocked,
+      createdAt: new Date().toISOString(),
     };
 
     currentUser = {
@@ -272,10 +267,11 @@ export const mockApi = {
       points: currentUser.points + pointsEarned,
       xp: newXp,
       level: newLevel,
-      gameHighScore: Math.max(currentUser.gameHighScore, input.score),
-      lifetimeItemsCaught: cumulativeLeavesCaught,
+      gameHighScore: Math.max(currentUser.gameHighScore, totalScore),
+      lifetimePerfectCups: cumulativePerfectCups,
       unlockedAchievements: [...currentUser.unlockedAchievements, ...newlyUnlocked],
       bonusSpins: currentUser.bonusSpins + achievementSpins,
+      favoriteFlavor: currentUser.favoriteFlavor ?? input.chosenFlavorId,
     };
 
     gameResultsHistory.unshift(result);

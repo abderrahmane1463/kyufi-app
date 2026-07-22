@@ -7,7 +7,7 @@ import { OnboardingPage } from "@/features/auth/onboarding-page";
 import { HomePage } from "@/features/home/home-page";
 import { ProfilePage } from "@/features/home/profile-page";
 import { GamePage } from "@/features/game/game-page";
-import { CatchGamePage } from "@/features/catch-game/catch-game-page";
+import { TeaGamePage } from "@/features/tea-game/tea-game-page";
 import { ScannerPage } from "@/features/scanner/scanner-page";
 import { LeaderboardPage } from "@/features/leaderboard/leaderboard-page";
 import { RewardsPage } from "@/features/rewards/rewards-page";
@@ -34,7 +34,7 @@ export const router = createBrowserRouter([
               { path: "/", element: <HomePage /> },
               { path: "/scan", element: <ScannerPage /> },
               { path: "/game", element: <GamePage /> },
-              { path: "/play", element: <CatchGamePage /> },
+              { path: "/play", element: <TeaGamePage /> },
               { path: "/leaderboard", element: <LeaderboardPage /> },
               { path: "/rewards", element: <RewardsPage /> },
               { path: "/points-de-vente", element: <StoresPage /> },

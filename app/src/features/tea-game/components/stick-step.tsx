@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { motion, useAnimationControls } from "framer-motion";
+import type { Flavor } from "@/lib/constants/brand";
+
+interface StickStepProps {
+  flavor: Flavor;
+  onComplete: () => void;
+}
+
+const DROP_ZONE_RADIUS = 70;
+
+/** Step 2 — drag the KYUFI stick into the glass. A physical, satisfying gesture before the precision steps begin. */
+export function StickStep({ flavor, onComplete }: StickStepProps) {
+  const [dropped, setDropped] = useState(false);
+  const controls = useAnimationControls();
+
+  function handleDragEnd(_: unknown, info: { point: { x: number; y: number } }, glassCenter: { x: number; y: number }) {
+    const dx = info.point.x - glassCenter.x;
+    const dy = info.point.y - glassCenter.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= DROP_ZONE_RADIUS) {
+      setDropped(true);
+      controls.start({ opacity: 0, y: 20, transition: { duration: 0.3 } });
+      window.setTimeout(onComplete, 900);
+    } else {
+      controls.start({ x: 0, y: 0, transition: { type: "spring", stiffness: 300, damping: 22 } });
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 rounded-3xl bg-gradient-to-b from-kyufi-pine to-[#043d26] p-6 text-center text-white"
+    >
+      <div>
+        <h2 className="font-display text-2xl font-semibold">Ajoutez le stick KYUFI</h2>
+        <p className="mx-auto mt-2 max-w-xs text-sm text-white/80">
+          Glissez le stick {flavor.short} dans le verre.
+        </p>
+      </div>
+
+      <div className="relative flex h-64 w-56 items-end justify-center">
+        {/* Glass */}
+        <GlassTarget id="glass-target" color={flavor.color} filling={dropped} />
+
+        {/* Draggable stick */}
+        {!dropped && (
+          <motion.div
+            drag
+            dragElastic={0.5}
+            dragMomentum={false}
+            animate={controls}
+            onDragEnd={(e, info) => {
+              const target = document.getElementById("glass-target");
+              const rect = target?.getBoundingClientRect();
+              const center = rect
+                ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+                : { x: 0, y: 0 };
+              handleDragEnd(e, info, center);
+            }}
+            className="absolute top-0 z-10 flex h-20 w-8 cursor-grab items-center justify-center rounded-md shadow-premium active:cursor-grabbing"
+            style={{ backgroundColor: flavor.color }}
+            whileTap={{ scale: 1.05 }}
+          >
+            <span className="rotate-90 whitespace-nowrap text-[8px] font-bold tracking-widest text-white/90">
+              KYUFI
+            </span>
+          </motion.div>
+        )}
+      </div>
+
+      <p className="text-xs text-white/60">Maintenez et déposez dans le verre</p>
+    </motion.div>
+  );
+}
+
+function GlassTarget({ id, color, filling }: { id: string; color: string; filling: boolean }) {
+  return (
+    <div id={id} className="relative flex h-40 w-32 items-end justify-center">
+      <svg viewBox="0 0 100 90" className="h-full w-full">
+        <path
+          d="M15 10 H85 L78 80 Q78 88 70 88 H30 Q22 88 22 80 Z"
+          fill="rgba(255,255,255,0.08)"
+          stroke="rgba(255,255,255,0.5)"
+          strokeWidth="3"
+        />
+        <clipPath id={`${id}-clip`}>
+          <path d="M17 12 H83 L77 79 Q77 85 70 85 H30 Q23 85 23 79 Z" />
+        </clipPath>
+        {filling && (
+          <motion.g clipPath={`url(#${id}-clip)`}>
+            {Array.from({ length: 10 }).map((_, i) => (
+              <motion.circle
+                key={i}
+                cx={30 + (i % 5) * 10}
+                cy={20}
+                r={2}
+                fill={color}
+                initial={{ cy: 15, opacity: 1 }}
+                animate={{ cy: 82, opacity: 0 }}
+                transition={{ duration: 0.9, delay: i * 0.04, ease: "easeIn" }}
+              />
+            ))}
+          </motion.g>
+        )}
+      </svg>
+    </div>
+  );
+}

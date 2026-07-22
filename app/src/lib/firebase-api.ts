@@ -15,6 +15,7 @@ import {
 import { getFirebaseAuth, getFirebaseDb } from "@/lib/firebase";
 import type { FlavorId } from "@/lib/constants/brand";
 import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, checkNewAchievements, levelForXp } from "@/lib/constants/achievements";
+import { computeScoreBreakdown, starsForScore, totalFromBreakdown } from "@/lib/constants/tea-game-scoring";
 import type {
   Achievement,
   AchievementId,
@@ -51,7 +52,7 @@ import type {
  *   scanMethodMetrics/{method}    (aggregated server-side)
  *   activityHeatmap/{dow-hour}    (168 docs, aggregated server-side)
  *   storePoints/{id}              (sales + sampling locations, seeded/maintained by ops, read-only client-side)
- *   gameResults/{id}              (catch-game run history, owner-create/read — see submitGameResult)
+ *   gameResults/{id}              (Perfect Tea Challenge run history, owner-create/read — see submitGameResult)
  */
 
 function requireUid(): string {
@@ -291,7 +292,7 @@ export const firebaseApi = {
       xp: 0,
       level: 1,
       gameHighScore: 0,
-      lifetimeItemsCaught: 0,
+      lifetimePerfectCups: 0,
       unlockedAchievements: [],
       bonusSpins: 0,
       ...initial,
@@ -314,15 +315,10 @@ export const firebaseApi = {
    * carries real reward value — see firestore.rules and ARCHITECTURE.md §11.4.
    */
   async submitGameResult(input: {
-    score: number;
-    maxCombo: number;
-    itemsCaught: number;
-    itemsMissed: number;
-    badItemsHit: number;
-    durationMs: number;
-    endReason: GameResult["endReason"];
-    chosenFlavorId?: FlavorId;
-    pourAccuracy?: number;
+    chosenFlavorId: FlavorId;
+    pourAccuracy: number;
+    mixQuality: number;
+    prepDurationMs: number;
   }): Promise<GameResult> {
     const uid = requireUid();
     const db = getFirebaseDb();
@@ -333,22 +329,26 @@ export const firebaseApi = {
       if (!userSnap.exists()) throw new Error("User not found.");
       const user = userSnap.data() as UserProfile;
 
-      const cumulativeLeavesCaught = (user.lifetimeItemsCaught ?? 0) + input.itemsCaught;
+      const scoreBreakdown = computeScoreBreakdown(input);
+      const totalScore = totalFromBreakdown(scoreBreakdown);
+      const stars = starsForScore(totalScore);
+      const isPerfectCup = stars === 5;
+      const cumulativePerfectCups = (user.lifetimePerfectCups ?? 0) + (isPerfectCup ? 1 : 0);
+
       const gameResultsSnap = await getDocs(
         query(collection(db, "gameResults"), where("uid", "==", uid), fsLimit(1))
       );
       const isFirstGame = gameResultsSnap.empty;
 
-      const xpEarned = Math.max(1, Math.round(input.score / 4));
+      const xpEarned = Math.max(1, Math.round(totalScore / 2));
       const newXp = (user.xp ?? 0) + xpEarned;
       const newLevel = levelForXp(newXp);
 
       const alreadyUnlocked = new Set((user.unlockedAchievements as AchievementId[]) ?? []);
       const newlyUnlocked = checkNewAchievements({
-        maxComboThisRun: input.maxCombo,
-        scoreThisRun: input.score,
-        flawlessRun: input.badItemsHit === 0 && input.endReason === "timeout",
-        cumulativeLeavesCaught,
+        scoreThisRun: totalScore,
+        isPerfectCup,
+        cumulativePerfectCups,
         level: newLevel,
         isFirstGame,
         alreadyUnlocked,
@@ -362,27 +362,23 @@ export const firebaseApi = {
         (sum, id) => sum + (ACHIEVEMENTS_BY_ID.get(id)?.bonusSpinsReward ?? 0),
         0
       );
-      // Educational bonus — rewards actually learning the right dosage, not just catch skill.
-      const pourBonusPoints = Math.round((input.pourAccuracy ?? 0) * 50);
-      const pointsEarned = input.score + achievementPoints + pourBonusPoints;
+      const pointsEarned = totalScore + achievementPoints;
 
       const resultRef = doc(collection(db, "gameResults"));
       const result: GameResult = {
         id: resultRef.id,
         uid,
-        score: input.score,
-        xpEarned,
-        pointsEarned,
-        maxCombo: input.maxCombo,
-        itemsCaught: input.itemsCaught,
-        itemsMissed: input.itemsMissed,
-        badItemsHit: input.badItemsHit,
-        durationMs: input.durationMs,
-        endReason: input.endReason,
-        newlyUnlockedAchievements: newlyUnlocked,
-        createdAt: new Date().toISOString(),
         chosenFlavorId: input.chosenFlavorId,
         pourAccuracy: input.pourAccuracy,
+        mixQuality: input.mixQuality,
+        prepDurationMs: input.prepDurationMs,
+        scoreBreakdown,
+        totalScore,
+        stars,
+        xpEarned,
+        pointsEarned,
+        newlyUnlockedAchievements: newlyUnlocked,
+        createdAt: new Date().toISOString(),
       };
 
       tx.set(resultRef, { ...result, createdAt: serverTimestamp() });
@@ -390,10 +386,11 @@ export const firebaseApi = {
         points: (user.points ?? 0) + pointsEarned,
         xp: newXp,
         level: newLevel,
-        gameHighScore: Math.max(user.gameHighScore ?? 0, input.score),
-        lifetimeItemsCaught: cumulativeLeavesCaught,
+        gameHighScore: Math.max(user.gameHighScore ?? 0, totalScore),
+        lifetimePerfectCups: cumulativePerfectCups,
         unlockedAchievements: [...(user.unlockedAchievements ?? []), ...newlyUnlocked],
         bonusSpins: (user.bonusSpins ?? 0) + achievementSpins,
+        favoriteFlavor: user.favoriteFlavor ?? input.chosenFlavorId,
       });
 
       return result;

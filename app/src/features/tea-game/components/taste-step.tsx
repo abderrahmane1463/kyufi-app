@@ -1,33 +1,37 @@
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { RotateCcw, Home, Sparkles, Flame, Leaf, ShieldCheck, Trophy, Star } from "lucide-react";
+import { Star, RotateCcw, Home, Sparkles, Trophy, Leaf, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Confetti } from "@/components/brand/confetti";
 import { ACHIEVEMENTS_BY_ID } from "@/lib/constants/achievements";
-import type { GameOverSummary } from "@/features/catch-game/engine";
+import { STAR_LABELS } from "@/lib/constants/tea-game-scoring";
+import type { Flavor } from "@/lib/constants/brand";
 import type { GameResult } from "@/types";
 
 const ACHIEVEMENT_ICONS: Record<string, LucideIcon> = {
   sparkles: Sparkles,
-  flame: Flame,
+  flame: Trophy,
   leaf: Leaf,
   "shield-check": ShieldCheck,
   trophy: Trophy,
   star: Star,
 };
 
-interface GameOverScreenProps {
-  summary: GameOverSummary;
+interface TasteStepProps {
+  flavor: Flavor;
   result?: GameResult;
   isSubmitting: boolean;
   onReplay: () => void;
   onQuit: () => void;
 }
 
-export function GameOverScreen({ summary, result, isSubmitting, onReplay, onQuit }: GameOverScreenProps) {
+/** Step 5 + end screen — the quality reveal. Stars, score breakdown, XP/points, achievements, replay. */
+export function TasteStep({ flavor, result, isSubmitting, onReplay, onQuit }: TasteStepProps) {
   const hasUnlocks = (result?.newlyUnlockedAchievements.length ?? 0) > 0;
+  const stars = result?.stars ?? 0;
 
   return (
     <motion.div
@@ -35,33 +39,57 @@ export function GameOverScreen({ summary, result, isSubmitting, onReplay, onQuit
       animate={{ opacity: 1 }}
       className="absolute inset-0 z-20 flex flex-col overflow-y-auto rounded-3xl bg-kyufi-pine p-6 text-white"
     >
-      {hasUnlocks && <Confetti count={40} />}
+      {stars === 5 && <Confetti count={50} />}
 
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <p className="text-sm font-medium text-white/75">
-          {summary.endReason === "timeout" ? "Partie terminée — temps écoulé !" : "Partie terminée — plus de vies"}
-        </p>
-
-        <div>
-          <p className="font-display text-5xl font-bold">
-            <AnimatedNumber value={summary.score} startFromZero duration={1.1} />
-          </p>
-          <p className="text-sm text-white/75">points</p>
+        <div
+          className="flex h-16 w-16 items-center justify-center rounded-full shadow-premium"
+          style={{ backgroundColor: flavor.color }}
+        >
+          <Sparkles className="h-7 w-7 text-white" />
         </div>
 
-        <div className="flex gap-6 text-sm text-white/85">
-          <Stat label="Combo max" value={`x${summary.maxCombo}`} />
-          <Stat label="Attrapées" value={summary.itemsCaught} />
-          <Stat label="Ratées" value={summary.itemsMissed} />
-        </div>
-
-        {isSubmitting ? (
+        {isSubmitting || !result ? (
           <div className="flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm">
-            <Spinner size={16} /> Calcul des récompenses...
+            <Spinner size={16} /> Dégustation en cours...
           </div>
         ) : (
-          result && (
+          <>
+            <div className="flex gap-1">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, scale: 0.5 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.15 + i * 0.08, type: "spring", stiffness: 300 }}
+                >
+                  <Star
+                    className={`h-7 w-7 ${i < stars ? "text-kyufi-yellow" : "text-white/20"}`}
+                    fill={i < stars ? "currentColor" : "none"}
+                  />
+                </motion.div>
+              ))}
+            </div>
+            <p className="font-display text-xl font-semibold">{STAR_LABELS[stars] ?? ""}</p>
+
+            <p className="font-display text-4xl font-bold">
+              <AnimatedNumber value={result.totalScore} startFromZero duration={1} />
+              <span className="text-lg font-normal text-white/60"> /200</span>
+            </p>
+
             <div className="w-full max-w-xs space-y-3">
+              <div className="grid grid-cols-2 gap-2 text-left text-xs">
+                <ScoreLine label="Eau" value={result.scoreBreakdown.water} max={50} />
+                <ScoreLine label="Timing" value={result.scoreBreakdown.timing} max={25} />
+                <ScoreLine label="Mélange" value={result.scoreBreakdown.mixing} max={15} />
+                <ScoreLine label="Rapidité" value={result.scoreBreakdown.speed} max={10} />
+              </div>
+              {result.scoreBreakdown.perfectBonus > 0 && (
+                <div className="rounded-2xl bg-kyufi-yellow/20 px-4 py-2 text-sm font-semibold">
+                  + Bonus tasse parfaite : {result.scoreBreakdown.perfectBonus}
+                </div>
+              )}
+
               <div className="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3">
                 <span className="text-sm">XP gagnée</span>
                 <span className="font-display font-bold">+{result.xpEarned}</span>
@@ -70,13 +98,6 @@ export function GameOverScreen({ summary, result, isSubmitting, onReplay, onQuit
                 <span className="text-sm">Points crédités</span>
                 <span className="font-display font-bold">+{result.pointsEarned}</span>
               </div>
-
-              {result.pourAccuracy !== undefined && (
-                <div className="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3">
-                  <span className="text-sm">Précision du dosage</span>
-                  <span className="font-display font-bold">{Math.round(result.pourAccuracy * 100)}%</span>
-                </div>
-              )}
 
               {hasUnlocks && (
                 <div className="space-y-2 pt-2 text-left">
@@ -106,8 +127,12 @@ export function GameOverScreen({ summary, result, isSubmitting, onReplay, onQuit
                   })}
                 </div>
               )}
+
+              <Link to="/leaderboard" className="block text-center text-xs font-medium text-white/70 underline underline-offset-4">
+                Voir le classement
+              </Link>
             </div>
-          )
+          </>
         )}
       </div>
 
@@ -123,11 +148,15 @@ export function GameOverScreen({ summary, result, isSubmitting, onReplay, onQuit
   );
 }
 
-function Stat({ label, value }: { label: string; value: string | number }) {
+function ScoreLine({ label, value, max }: { label: string; value: number; max: number }) {
   return (
-    <div>
-      <p className="font-display text-lg font-bold">{value}</p>
-      <p className="text-xs text-white/70">{label}</p>
+    <div className="rounded-xl bg-white/10 px-3 py-2">
+      <div className="flex items-center justify-between">
+        <span className="text-white/70">{label}</span>
+        <span className="font-semibold">
+          {value}/{max}
+        </span>
+      </div>
     </div>
   );
 }

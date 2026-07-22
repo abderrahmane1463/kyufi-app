@@ -1,81 +1,65 @@
 import type { Achievement, AchievementId } from "@/types";
 
 /**
- * Catch-game achievement catalog. Kept alongside brand.ts as versioned,
- * centrally-defined content — copy and reward values here are the single
- * source of truth for both the game engine's unlock checker
- * (features/catch-game/engine/achievements.ts) and any UI listing them.
+ * Perfect Tea Challenge achievement catalog — versioned, centrally-defined
+ * content shared by the mock backend, the Firestore transaction path, and
+ * any UI listing them (see lib/mock/mock-api.ts / lib/firebase-api.ts
+ * submitGameResult()).
  */
 export const ACHIEVEMENTS: Achievement[] = [
   {
     id: "first-game",
     label: "Premier essai",
-    description: "Jouez votre première partie.",
+    description: "Préparez votre premier thé.",
     pointsReward: 20,
     bonusSpinsReward: 0,
     icon: "sparkles",
   },
   {
-    id: "combo-5",
-    label: "Enchaînement x5",
-    description: "Atteignez un combo de 5 dans une partie.",
-    pointsReward: 15,
-    bonusSpinsReward: 0,
-    icon: "flame",
-  },
-  {
-    id: "combo-10",
-    label: "Enchaînement x10",
-    description: "Atteignez un combo de 10 dans une partie.",
+    id: "perfect-cup-3",
+    label: "Apprenti du thé",
+    description: "Réussissez 3 tasses parfaites (5 étoiles).",
     pointsReward: 30,
-    bonusSpinsReward: 1,
-    icon: "flame",
-  },
-  {
-    id: "combo-20",
-    label: "Enchaînement parfait",
-    description: "Atteignez un combo de 20 dans une partie.",
-    pointsReward: 60,
-    bonusSpinsReward: 1,
-    icon: "flame",
-  },
-  {
-    id: "leaves-100",
-    label: "100 feuilles récoltées",
-    description: "Attrapez 100 feuilles au total, toutes parties confondues.",
-    pointsReward: 25,
     bonusSpinsReward: 0,
     icon: "leaf",
   },
   {
-    id: "leaves-500",
-    label: "500 feuilles récoltées",
-    description: "Attrapez 500 feuilles au total, toutes parties confondues.",
-    pointsReward: 75,
+    id: "perfect-cup-5",
+    label: "Expert du thé",
+    description: "Réussissez 5 tasses parfaites (5 étoiles).",
+    pointsReward: 50,
     bonusSpinsReward: 1,
-    icon: "leaf",
+    icon: "flame",
   },
   {
-    id: "flawless-round",
-    label: "Sans faute",
-    description: "Terminez une partie complète sans perdre une vie.",
-    pointsReward: 50,
+    id: "perfect-cup-10",
+    label: "Maître du thé",
+    description: "Réussissez 10 tasses parfaites (5 étoiles).",
+    pointsReward: 80,
     bonusSpinsReward: 1,
     icon: "shield-check",
   },
   {
-    id: "score-500",
-    label: "Score 500",
-    description: "Atteignez 500 points en une seule partie.",
-    pointsReward: 20,
-    bonusSpinsReward: 0,
+    id: "perfect-cup-20",
+    label: "Champion KYUFI",
+    description: "Réussissez 20 tasses parfaites (5 étoiles).",
+    pointsReward: 150,
+    bonusSpinsReward: 2,
     icon: "trophy",
   },
   {
-    id: "score-1500",
-    label: "Score 1500",
-    description: "Atteignez 1 500 points en une seule partie.",
-    pointsReward: 50,
+    id: "score-150",
+    label: "Excellent brassage",
+    description: "Atteignez 150 points ou plus en une seule préparation.",
+    pointsReward: 20,
+    bonusSpinsReward: 0,
+    icon: "star",
+  },
+  {
+    id: "score-200",
+    label: "Thé parfait",
+    description: "Obtenez le score maximum : 200/200.",
+    pointsReward: 40,
     bonusSpinsReward: 1,
     icon: "trophy",
   },
@@ -111,14 +95,12 @@ export function levelForXp(xp: number): number {
 }
 
 export interface AchievementCheckContext {
-  /** Highest combo multiplier reached during this run. */
-  maxComboThisRun: number;
-  /** Raw score for this run. */
+  /** This run's totalScore, 0–200. */
   scoreThisRun: number;
-  /** True if the run ended by timeout with zero bad-item hits. */
-  flawlessRun: boolean;
-  /** Lifetime catch count across all runs, including this one. */
-  cumulativeLeavesCaught: number;
+  /** True if this run scored a 5-star "perfect cup". */
+  isPerfectCup: boolean;
+  /** Lifetime perfect-cup count, including this run if it qualifies. */
+  cumulativePerfectCups: number;
   /** Player level after this run's XP is applied. */
   level: number;
   isFirstGame: boolean;
@@ -126,9 +108,9 @@ export interface AchievementCheckContext {
 }
 
 /**
- * Pure unlock-condition checker — lives here (not in the game engine) so
- * both the client-side mock backend and a future server-side Cloud
- * Function can share the exact same rule set without duplicating it.
+ * Pure unlock-condition checker — lives here (not in the game UI) so both
+ * the client-side mock backend and a future server-side Cloud Function can
+ * share the exact same rule set without duplicating it.
  */
 export function checkNewAchievements(ctx: AchievementCheckContext): AchievementId[] {
   const unlocked: AchievementId[] = [];
@@ -137,14 +119,12 @@ export function checkNewAchievements(ctx: AchievementCheckContext): AchievementI
   };
 
   maybeUnlock("first-game", ctx.isFirstGame);
-  maybeUnlock("combo-5", ctx.maxComboThisRun >= 5);
-  maybeUnlock("combo-10", ctx.maxComboThisRun >= 10);
-  maybeUnlock("combo-20", ctx.maxComboThisRun >= 20);
-  maybeUnlock("leaves-100", ctx.cumulativeLeavesCaught >= 100);
-  maybeUnlock("leaves-500", ctx.cumulativeLeavesCaught >= 500);
-  maybeUnlock("flawless-round", ctx.flawlessRun);
-  maybeUnlock("score-500", ctx.scoreThisRun >= 500);
-  maybeUnlock("score-1500", ctx.scoreThisRun >= 1500);
+  maybeUnlock("perfect-cup-3", ctx.cumulativePerfectCups >= 3);
+  maybeUnlock("perfect-cup-5", ctx.cumulativePerfectCups >= 5);
+  maybeUnlock("perfect-cup-10", ctx.cumulativePerfectCups >= 10);
+  maybeUnlock("perfect-cup-20", ctx.cumulativePerfectCups >= 20);
+  maybeUnlock("score-150", ctx.scoreThisRun >= 150);
+  maybeUnlock("score-200", ctx.scoreThisRun >= 200);
   maybeUnlock("level-5", ctx.level >= 5);
   maybeUnlock("level-10", ctx.level >= 10);
 

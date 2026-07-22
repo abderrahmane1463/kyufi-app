@@ -4,7 +4,7 @@ import { Droplet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Flavor } from "@/lib/constants/brand";
 
-interface PourScreenProps {
+interface PourStepProps {
   flavor: Flavor;
   onComplete: (accuracy: number) => void;
 }
@@ -12,7 +12,7 @@ interface PourScreenProps {
 const FILL_RATE_PER_SEC = 55; // 0 -> 100 in ~1.8s of holding
 const TARGET_CENTER = 55;
 const TARGET_HALF_WIDTH = 10; // 45–65 counts as "in the zone"
-const PERFECT_HALF_WIDTH = 4; // 51–59 counts as "parfait"
+const PERFECT_HALF_WIDTH = 4; // 51–59 counts as "excellent équilibre"
 
 type Verdict = "concentre" | "parfait" | "bon" | "dilue";
 
@@ -26,17 +26,12 @@ function verdictFor(level: number): Verdict {
 const VERDICT_COPY: Record<Verdict, { label: string; tip: string }> = {
   concentre: { label: "Trop concentré", tip: "Un peu plus d'eau la prochaine fois pour un thé plus doux." },
   dilue: { label: "Trop dilué", tip: "Un peu moins d'eau la prochaine fois pour plus de caractère." },
-  bon: { label: "Bon dosage", tip: "Presque parfait — encore un peu de précision et c'est gagné." },
-  parfait: { label: "Dosage parfait !", tip: "Exactement la bonne quantité d'eau pour un thé équilibré." },
+  bon: { label: "Bon équilibre", tip: "Presque parfait — encore un peu de précision et c'est gagné." },
+  parfait: { label: "Excellent équilibre !", tip: "Exactement la bonne quantité d'eau pour un thé parfait." },
 };
 
-/**
- * The educational payoff of the round: pouring isn't timing or reflexes,
- * it's the actual lesson — too little water concentrates the tea, too much
- * dilutes it. The target zone is deliberately wide enough to be learnable
- * in a few tries, narrow enough that "parfait" still means something.
- */
-export function PourScreen({ flavor, onComplete }: PourScreenProps) {
+/** Step 3 — the main educational mechanic: stop pouring exactly at the ideal level. */
+export function PourStep({ flavor, onComplete }: PourStepProps) {
   const [level, setLevel] = useState(0);
   const [locked, setLocked] = useState(false);
   const rafRef = useRef<number | null>(null);
@@ -75,24 +70,23 @@ export function PourScreen({ flavor, onComplete }: PourScreenProps) {
   }, []);
 
   const verdict = verdictFor(level);
-  const accuracy = Math.max(0, 1 - Math.abs(level - TARGET_CENTER) / (TARGET_CENTER));
+  const accuracy = Math.max(0, 1 - Math.abs(level - TARGET_CENTER) / TARGET_CENTER);
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 rounded-3xl bg-kyufi-pine/95 p-6 text-center text-white backdrop-blur-sm"
+      exit={{ opacity: 0 }}
+      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 rounded-3xl bg-gradient-to-b from-kyufi-pine to-[#043d26] p-6 text-center text-white"
     >
       <div>
-        <h2 className="font-display text-2xl font-semibold">Verse l'eau</h2>
-        <p className="mx-auto mt-2 max-w-xs text-sm text-white/85">
-          Maintiens pour verser l'eau sur ton {flavor.short}. Relâche dans la zone idéale — ni trop concentré, ni
-          trop dilué.
+        <h2 className="font-display text-2xl font-semibold">Versez l'eau</h2>
+        <p className="mx-auto mt-2 max-w-xs text-sm text-white/80">
+          Maintenez pour verser, relâchez dans la zone idéale — ni trop concentré, ni trop dilué.
         </p>
       </div>
 
       <div className="flex items-end gap-4">
-        {/* Gauge with the target zone marked */}
         <div className="relative h-56 w-10 overflow-hidden rounded-full bg-white/15">
           <div
             className="absolute inset-x-0 rounded-full bg-kyufi-yellow/30"
@@ -106,7 +100,6 @@ export function PourScreen({ flavor, onComplete }: PourScreenProps) {
           />
         </div>
 
-        {/* Cup */}
         <div className="relative flex h-40 w-32 items-end justify-center">
           <svg viewBox="0 0 100 90" className="h-full w-full">
             <path
@@ -115,7 +108,7 @@ export function PourScreen({ flavor, onComplete }: PourScreenProps) {
               stroke="rgba(255,255,255,0.5)"
               strokeWidth="3"
             />
-            <clipPath id="cupClip">
+            <clipPath id="pourCupClip">
               <path d="M17 12 H83 L77 79 Q77 85 70 85 H30 Q23 85 23 79 Z" />
             </clipPath>
             <motion.rect
@@ -123,7 +116,7 @@ export function PourScreen({ flavor, onComplete }: PourScreenProps) {
               width="80"
               height="90"
               fill={flavor.color}
-              clipPath="url(#cupClip)"
+              clipPath="url(#pourCupClip)"
               animate={{ y: 90 - level * 0.78 }}
               transition={{ duration: 0 }}
             />
