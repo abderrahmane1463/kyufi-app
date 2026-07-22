@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion, useAnimationControls } from "framer-motion";
 import type { Flavor } from "@/lib/constants/brand";
 
@@ -13,11 +13,20 @@ const DROP_ZONE_RADIUS = 70;
 export function StickStep({ flavor, onComplete }: StickStepProps) {
   const [dropped, setDropped] = useState(false);
   const controls = useAnimationControls();
+  const stickRef = useRef<HTMLDivElement>(null);
 
-  function handleDragEnd(_: unknown, info: { point: { x: number; y: number } }, glassCenter: { x: number; y: number }) {
-    const dx = info.point.x - glassCenter.x;
-    const dy = info.point.y - glassCenter.y;
+  // Compare two live getBoundingClientRect() centers directly (both viewport-relative)
+  // instead of Framer Motion's drag `info.point` (page-relative, includes scroll offset) —
+  // mixing the two coordinate systems made every drop miss on a scrolled page.
+  function handleDragEnd() {
+    const stickRect = stickRef.current?.getBoundingClientRect();
+    const glassRect = document.getElementById("glass-target")?.getBoundingClientRect();
+    if (!stickRect || !glassRect) return;
+
+    const dx = stickRect.left + stickRect.width / 2 - (glassRect.left + glassRect.width / 2);
+    const dy = stickRect.top + stickRect.height / 2 - (glassRect.top + glassRect.height / 2);
     const distance = Math.hypot(dx, dy);
+
     if (distance <= DROP_ZONE_RADIUS) {
       setDropped(true);
       controls.start({ opacity: 0, y: 20, transition: { duration: 0.3 } });
@@ -48,18 +57,12 @@ export function StickStep({ flavor, onComplete }: StickStepProps) {
         {/* Draggable stick — styled after the real KYUFI stick packaging: a torn foil top, a printed color band, and the black KYUFI label. */}
         {!dropped && (
           <motion.div
+            ref={stickRef}
             drag
             dragElastic={0.5}
             dragMomentum={false}
             animate={controls}
-            onDragEnd={(e, info) => {
-              const target = document.getElementById("glass-target");
-              const rect = target?.getBoundingClientRect();
-              const center = rect
-                ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-                : { x: 0, y: 0 };
-              handleDragEnd(e, info, center);
-            }}
+            onDragEnd={handleDragEnd}
             className="absolute top-0 z-10 flex h-28 w-7 cursor-grab flex-col overflow-hidden rounded-[3px] shadow-premium active:cursor-grabbing"
             style={{
               backgroundImage: `linear-gradient(165deg, ${flavor.color}, color-mix(in srgb, ${flavor.color} 65%, black) 70%)`,
