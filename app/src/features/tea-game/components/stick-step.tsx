@@ -45,7 +45,7 @@ export function StickStep({ flavor, onComplete }: StickStepProps) {
         {/* Glass */}
         <GlassTarget id="glass-target" color={flavor.color} filling={dropped} />
 
-        {/* Draggable stick */}
+        {/* Draggable stick — styled after the real KYUFI stick packaging: a torn foil top, a printed color band, and the black KYUFI label. */}
         {!dropped && (
           <motion.div
             drag
@@ -60,13 +60,34 @@ export function StickStep({ flavor, onComplete }: StickStepProps) {
                 : { x: 0, y: 0 };
               handleDragEnd(e, info, center);
             }}
-            className="absolute top-0 z-10 flex h-20 w-8 cursor-grab items-center justify-center rounded-md shadow-premium active:cursor-grabbing"
-            style={{ backgroundColor: flavor.color }}
+            className="absolute top-0 z-10 flex h-28 w-7 cursor-grab flex-col overflow-hidden rounded-[3px] shadow-premium active:cursor-grabbing"
+            style={{
+              backgroundImage: `linear-gradient(165deg, ${flavor.color}, color-mix(in srgb, ${flavor.color} 65%, black) 70%)`,
+            }}
             whileTap={{ scale: 1.05 }}
           >
-            <span className="rotate-90 whitespace-nowrap text-[8px] font-bold tracking-widest text-white/90">
-              KYUFI
-            </span>
+            {/* torn foil edge */}
+            <div
+              className="h-2 w-full bg-white/30"
+              style={{
+                clipPath:
+                  "polygon(0% 40%, 12% 0%, 25% 55%, 38% 10%, 50% 60%, 63% 5%, 75% 55%, 88% 15%, 100% 45%, 100% 100%, 0% 100%)",
+              }}
+            />
+            {/* printed texture */}
+            <div
+              className="absolute inset-0 opacity-20"
+              style={{
+                backgroundImage: "radial-gradient(circle, white 1px, transparent 1.4px)",
+                backgroundSize: "5px 5px",
+              }}
+            />
+            {/* black KYUFI label band, like the real stick */}
+            <div className="relative mt-3 flex h-11 w-full flex-1 items-center justify-center bg-kyufi-black">
+              <span className="rotate-90 whitespace-nowrap text-[6px] font-bold tracking-widest text-white">
+                KYUFI
+              </span>
+            </div>
           </motion.div>
         )}
       </div>
